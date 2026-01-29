@@ -1,0 +1,374 @@
+-------------Códigos usados en los nodos de Python-----------------
+----------------Matriz de correlación--------------------
+# Importar librerías necesarias
+import knime.scripting.io as knio
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+import numpy as np
+
+# Leer los datos de entrada en el nodo Python View
+df = knio.input_tables[0].to_pandas()
+
+# Seleccionar las columnas numéricas para el análisis, excluyendo "Código postal"
+numerical_columns = ['edad', 'dias_lab', 'exp_sf', 'ingreso', 'linea_sf','deuda_sf','score']
+df_numeric = df[numerical_columns]
+
+# Calcular la matriz de correlación
+correlation_matrix = df_numeric.corr()
+
+# Crear la figura y el heatmap de la matriz de correlación
+fig, ax = plt.subplots(figsize=(8, 6))
+# Crear una máscara solo para la mitad superior, excluyendo la diagonal
+mask = np.triu(np.ones_like(correlation_matrix, dtype=bool), k=1)
+sns.heatmap(correlation_matrix, mask=mask, annot=True, fmt=".2f", cmap="coolwarm", vmin=-1, vmax=1,
+            cbar_kws={"orientation": "horizontal"}, ax=ax)
+
+# Ajustar etiquetas y estilo
+ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha="right", fontsize=10, color="red")
+ax.set_yticklabels(ax.get_yticklabels(), rotation=0, fontsize=10, color="red")
+
+# Asignar la figura a la salida del nodo para visualizar en KNIME
+knio.output_view = knio.view(fig)
+
+-----------------Missing-values------------------------------
+import knime.scripting.io as knio
+import pandas as pd
+
+entrada = knio.input_tables[0].to_pandas()
+
+column_names = []
+null_counts = []
+#zero_counts = []
+null_percentages = []
+#zero_percentages = []
+
+#Recorremos cada columna
+for column in entrada.columns:
+    total_count = len(entrada[column])  # Número total de filas en la columna
+    null_count = entrada[column].isnull().sum()  # Contar valores nulos
+    #zero_count = (entrada[column] == 0).sum()    # Contar valores cero
+    
+    #Porcentajes
+    null_percentage = (null_count / total_count) * 100 if total_count > 0 else 0
+    #zero_percentage = (zero_count / total_count) * 100 if total_count > 0 else 0
+    
+    column_names.append(column)
+    null_counts.append(null_count)
+    #zero_counts.append(zero_count)
+    null_percentages.append(null_percentage)
+    #zero_percentages.append(zero_percentage)
+
+resultados = pd.DataFrame({
+    'Variable': column_names,
+    #'Valores cero': zero_counts,
+    #'Porcentaje ceros': zero_percentages,
+    'Valores nulos': null_counts,
+    'Porcentaje nulos': null_percentages
+})
+
+knio.output_tables[0] = knio.Table.from_pandas(resultados)
+
+----------------------Medidas de tendencia central de datos numéricos----------------------------
+# Importar librerías
+import knime.scripting.io as knio
+import pandas as pd
+
+# Convertir la tabla de KNIME a un DataFrame de Pandas
+df = knio.input_tables[0].to_pandas()
+
+# Seleccionar las columnas numéricas para el análisis
+numerical_columns = ['dias_lab', 'linea_sf', 'deuda_sf', 'score']
+
+# Lista para almacenar las estadísticas
+statistics_data = []
+
+# Calcular las estadísticas para cada columna numérica
+for col in numerical_columns:
+    stats = {
+        'Variable': col,
+        'Conteo': df[col].count(),
+        'Mínimo': df[col].min(),
+        'Cuartil 1': df[col].quantile(0.25),
+        'Media': df[col].mean(),
+        'Mediana': df[col].median(),
+        'Cuartil 3': df[col].quantile(0.75),
+        'Máximo': df[col].max()
+    }
+    statistics_data.append(stats)
+
+# Convertir la lista de diccionarios a un DataFrame
+statistics_df = pd.DataFrame(statistics_data)
+
+# Enviar el resultado como tabla de salida a KNIME
+knio.output_tables[0] = knio.Table.from_pandas(statistics_df)
+
+---------------------Conteo de varibales categóricas----------------------
+import knime.scripting.io as knio
+import pandas as pd
+
+# Convertir la tabla de KNIME a un DataFrame de Pandas
+df = knio.input_tables[0].to_pandas()
+
+# Cambiar la columna 'nivel_ahorro' a tipo string
+df['nivel_ahorro'] = df['nivel_ahorro'].astype(str)
+df['clasif_sbs'] = df['clasif_sbs'].astype(str)
+
+# Seleccionar las columnas categóricas
+categorical_columns = ['vivienda', 'nivel_ahorro', 'zona', 'clasif_sbs', 'nivel_educ']
+
+# Crear un DataFrame para almacenar las estadísticas de las columnas categóricas
+categorical_stats = {}
+
+for col in categorical_columns:
+    stats = df[col].describe()  # Generar estadísticas descriptivas para columnas categóricas
+    categorical_stats[col] = stats
+
+# Convertir las estadísticas a un DataFrame
+categorical_stats_df = pd.DataFrame(categorical_stats)
+
+# Transponer para que las columnas sean las variables y las filas las estadísticas
+categorical_stats_df = categorical_stats_df.T
+
+# Enviar el resultado como tabla de salida a KNIME
+knio.output_tables[0] = knio.Table.from_pandas(categorical_stats_df)
+
+---------------------Medidas de tendencia central------------------------------
+*NOTA: Este nodo se repite 3 veces que es para el calculo de conjunto "base", "base_sin_outliers" y "base_imp"
+# Importar librerías
+import knime.scripting.io as knio
+import pandas as pd
+
+# Convertir la tabla de KNIME a un DataFrame de Pandas
+df = knio.input_tables[0].to_pandas()
+
+# Seleccionar las columnas numéricas para el análisis
+numerical_columns = ['dias_lab', 'linea_sf', 'deuda_sf', 'score']
+
+# Lista para almacenar las estadísticas
+statistics_data = []
+
+# Calcular las estadísticas para cada columna numérica
+for col in numerical_columns:
+    stats = {
+        'Variable': col,
+        'Conteo': df[col].count(),
+        'Mínimo': df[col].min(),
+        'Cuartil 1': df[col].quantile(0.25),
+        'Media': df[col].mean(),
+        'Mediana': df[col].median(),
+        'Cuartil 3': df[col].quantile(0.75),
+        'Máximo': df[col].max()
+    }
+    statistics_data.append(stats)
+
+# Convertir la lista de diccionarios a un DataFrame
+statistics_df = pd.DataFrame(statistics_data)
+
+# Enviar el resultado como tabla de salida a KNIME
+knio.output_tables[0] = knio.Table.from_pandas(statistics_df)
+
+
+-----------------------Cálculo de límites inferiores y superiores------------------
+*NOTA: Este nodo se repite 3 veces que es para el calculo de conjunto "base", "base_sin_outliers" y "base_imp"
+import knime.scripting.io as knio
+import pandas as pd
+
+# Cargar la tabla de entrada desde KNIME como un DataFrame de pandas
+entrada = knio.input_tables[0].to_pandas()
+
+# Inicializar listas para almacenar resultados
+column_names = []
+lower_limits = []
+upper_limits = []
+outliers_counts = []
+
+# Calcular los límites e identificar outliers para cada columna numérica
+for column in entrada.select_dtypes(include='number').columns:
+    Q1 = entrada[column].quantile(0.25)  # Primer cuartil (Q1)
+    Q3 = entrada[column].quantile(0.75)  # Tercer cuartil (Q3)
+    IQR = Q3 - Q1  # Rango intercuartil (IQR)
+    
+    # Ajuste del límite inferior para que no sea negativo
+    lower_limit = max(0, Q1 - 1.5 * IQR)
+    upper_limit = Q3 + 1.5 * IQR
+    
+    # Contar valores atípicos
+    outliers_count = ((entrada[column] < lower_limit) | (entrada[column] > upper_limit)).sum()
+    
+    # Guardar resultados
+    column_names.append(column)
+    lower_limits.append(lower_limit)
+    upper_limits.append(upper_limit)
+    outliers_counts.append(outliers_count)
+
+# Crear un DataFrame con los resultados
+resultados = pd.DataFrame({
+    'Variable': column_names,
+    'Límite inferior': lower_limits,
+    'Límite superior': upper_limits,
+    'Valores atípicos': outliers_counts
+})
+
+# Exportar la tabla de resultados como salida en KNIME
+knio.output_tables[0] = knio.Table.from_pandas(resultados)
+
+--------------------------------Codificación de variables categóricas ----------------------
+*NOTA: Este nodo se repite 3 veces que es para el calculo de conjunto "base", "base_sin_outliers" y "base_imp"
+
+import knime.scripting.io as knio
+import pandas as pd
+from sklearn.preprocessing import LabelEncoder
+
+# Convertir la tabla de KNIME a un DataFrame de Pandas
+df = knio.input_tables[0].to_pandas()
+
+# Configuración: especificar las columnas categóricas y el método de codificación
+categorical_columns = ['vivienda', 'nivel_educ']  # Modifica según tus columnas
+encoding_method = "label"  # Cambia a "label" para usar Label Encoding
+
+# Crear un nuevo DataFrame para almacenar las columnas codificadas
+encoded_df = pd.DataFrame()
+
+if encoding_method == "one-hot":
+    # One-Hot Encoding para las columnas categóricas
+    encoded_df = pd.get_dummies(df, columns=categorical_columns, drop_first=True)
+elif encoding_method == "label":
+    # Label Encoding para las columnas categóricas
+    label_encoders = {}
+    for col in categorical_columns:
+        le = LabelEncoder()
+        df[col] = le.fit_transform(df[col].astype(str))
+        label_encoders[col] = le
+    encoded_df = df
+else:
+    raise ValueError("Método de codificación no soportado. Usa 'one-hot' o 'label'.")
+
+# Enviar el resultado como tabla de salida a KNIME
+knio.output_tables[0] = knio.Table.from_pandas(encoded_df)
+
+--------------------------------Escalador RobustScaler----------------------------------
+*NOTA: Este nodo se repite 3 veces que es para el calculo de conjunto "base", "base_sin_outliers" y "base_imp"
+import knime.scripting.io as knio
+import pandas as pd
+from sklearn.preprocessing import RobustScaler
+
+# Convertir la tabla de KNIME a un DataFrame de Pandas
+df = knio.input_tables[0].to_pandas()
+
+#Covnertir todas las columnas a float
+df = df.astype(float)
+
+# Seleccionar solo las columnas numéricas
+numeric_columns = df.select_dtypes(include=['float64', 'int64']).columns
+
+# Crear un objeto RobustScaler
+scaler = RobustScaler()
+
+# Escalar las columnas numéricas
+df[numeric_columns] = scaler.fit_transform(df[numeric_columns])
+
+# Enviar el resultado como tabla de salida a KNIME
+knio.output_tables[0] = knio.Table.from_pandas(df)
+
+------------------------Varianza Componentes------------------------------------------------
+*NOTA: Este nodo se repite 3 veces que es para el calculo de conjunto "base", "base_sin_outliers" y "base_imp"
+import knime.scripting.io as knio
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
+
+# Supongamos que tienes un DataFrame llamado df
+df = knio.input_tables[0].to_pandas()
+
+# Paso 1: Escalar los datos
+scaler = StandardScaler()
+scaled_data = scaler.fit_transform(df)
+
+# Paso 2: Aplicar PCA
+pca = PCA()
+pca.fit(scaled_data)
+
+# Paso 3: Varianza explicada acumulada
+explained_variance = pca.explained_variance_ratio_
+cumulative_variance = explained_variance.cumsum()
+
+# Paso 4: Graficar varianza explicada acumulada
+fig = plt.figure(figsize=(8, 6))
+plt.plot(range(1, len(cumulative_variance) + 1), cumulative_variance, marker='o', linestyle='--')
+plt.title("Varianza Explicada Acumulada por Componentes Principales")
+plt.xlabel("Número de Componentes")
+plt.ylabel("Varianza Explicada Acumulada")
+plt.grid(True)
+knio.output_view = knio.view(fig)
+
+# Paso 5: Ver cuántos componentes se deben usar (por ejemplo, para explicar al menos el 90% de la varianza)
+num_components = (cumulative_variance >= 0.90).argmax() + 1
+print(f"Número de componentes para explicar el 90% de la varianza: {num_components}")
+
+-----------------------------------Unión ROC ----------------------------------------------
+# Importar librerías necesarias
+import knime.scripting.io as knio
+import matplotlib.pyplot as plt
+import pandas as pd
+from sklearn.metrics import roc_curve, auc
+from sklearn.preprocessing import label_binarize
+
+# Leer los datos de entrada
+# Supongamos que input_tables[0] contiene las predicciones del modelo Random Forest
+# y input_tables[1] contiene las predicciones del modelo Gradient Boosted Trees
+# Ambas deben incluir:
+#   - Columna 'true_class': etiquetas reales
+#   - Columnas de probabilidades para cada cluster (ej. 'prob_cluster_0', 'prob_cluster_1', 'prob_cluster_2')
+
+rf_predictions = knio.input_tables[0].to_pandas()
+gb_predictions = knio.input_tables[1].to_pandas()
+
+# Identificar clases únicas
+classes = sorted(rf_predictions["Cluster"].unique())  # Asegúrate de que las clases estén ordenadas
+n_classes = len(classes)
+
+# Binarizar las etiquetas verdaderas
+y_true_bin = label_binarize(rf_predictions["Cluster"], classes=classes)
+
+# Columnas de probabilidades (asegúrate de que coincidan con el formato de tu tabla)
+rf_probs = rf_predictions[["P (Cluster=cluster_0)", "P (Cluster=cluster_1)", "P (Cluster=cluster_2)"]]
+gb_probs = gb_predictions[["P (Cluster=cluster_0)", "P (Cluster=cluster_1)", "P (Cluster=cluster_2)"]]
+
+# Preparar datos para cada modelo
+models = {
+    "Random Forest": rf_probs,
+    "Gradient Boosted Trees": gb_probs
+}
+
+# Crear el gráfico
+plt.figure(figsize=(10, 8))
+
+for model_name, probabilities in models.items():
+    for i, class_label in enumerate(classes):
+        # Obtener etiquetas y probabilidades de clase
+        y_true = y_true_bin[:, i]
+        y_scores = probabilities.iloc[:, i]
+        
+        # Calcular la curva ROC
+        fpr, tpr, _ = roc_curve(y_true, y_scores)
+        roc_auc = auc(fpr, tpr)
+        
+        # Graficar
+        plt.plot(fpr, tpr, label=f"{model_name} - Cluster {class_label} (AUC = {roc_auc:.2f})")
+
+# Línea de referencia
+plt.plot([0, 1], [0, 1], "k--", label="Línea Aleatoria")
+
+# Configuración del gráfico
+plt.title("Curvas ROC para Random Forest y Gradient Boosted Trees")
+plt.xlabel("False Positive Rate")
+plt.ylabel("True Positive Rate")
+plt.legend(loc="lower right")
+plt.grid(alpha=0.3)
+
+# Mostrar la gráfica en el nodo de vista
+knio.output_view = knio.view(plt.gcf())
+
+
